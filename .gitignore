@@ -1,0 +1,8 @@
+__pycache__/
+*.log
+*.log.1
+web_auth.json
+web_sessions.json
+config.json
+demo/data/
+.playwright-mcp/

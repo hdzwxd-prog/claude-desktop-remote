@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <style>
+    .box{fill:#fbf8f4;stroke:#d9cfc4;stroke-width:1.5}
+    .hot{fill:#fff3ec;stroke:#c96442;stroke-width:1.8}
+    .t{font-size:16px;font-weight:600;fill:#2b2520}
+    .s{font-size:12.5px;fill:#6b625a}
+    .a{stroke:#8a7f75;stroke-width:1.8;fill:none;marker-end:url(#m)}
+    .l{font-size:12px;fill:#8a5a44}
+    @media (prefers-color-scheme: dark){
+      .box{fill:#23201d;stroke:#4a433d}.hot{fill:#2e2420;stroke:#e0835e}
+      .t{fill:#f1ebe5}.s{fill:#b0a69c}.a{stroke:#a59a90}.l{fill:#e0a184}
+    }
+  </style>
+  <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8a7f75"/></marker></defs>
+
+  <rect class="box" x="10" y="95" width="150" height="110" rx="14"/>
+  <text class="t" x="85" y="135" text-anchor="middle">Phone / laptop</text>
+  <text class="s" x="85" y="158" text-anchor="middle">any browser</text>
+  <text class="s" x="85" y="176" text-anchor="middle">password + cookie</text>
+
+  <rect class="box" x="235" y="80" width="210" height="140" rx="14"/>
+  <text class="t" x="340" y="115" text-anchor="middle">Relay VPS (public IP)</text>
+  <text class="s" x="340" y="140" text-anchor="middle">Caddy · automatic HTTPS</text>
+  <text class="s" x="340" y="158" text-anchor="middle">→ 127.0.0.1:18787 only</text>
+  <text class="s" x="340" y="176" text-anchor="middle">ufw 22/80/443 · fail2ban</text>
+  <text class="s" x="340" y="194" text-anchor="middle">tunnel user: one port, no shell</text>
+
+  <rect class="hot" x="520" y="30" width="430" height="250" rx="16"/>
+  <text class="t" x="735" y="58" text-anchor="middle">Your Windows PC (no inbound ports)</text>
+
+  <rect class="box" x="540" y="78" width="190" height="86" rx="12"/>
+  <text class="t" x="635" y="104" text-anchor="middle">claude_remote.py</text>
+  <text class="s" x="635" y="126" text-anchor="middle">:8788 public — login always</text>
+  <text class="s" x="635" y="144" text-anchor="middle">:8787 local — this PC only</text>
+
+  <rect class="box" x="760" y="78" width="170" height="86" rx="12"/>
+  <text class="t" x="845" y="104" text-anchor="middle">Claude desktop App</text>
+  <text class="s" x="845" y="126" text-anchor="middle">driven by UI Automation</text>
+  <text class="s" x="845" y="144" text-anchor="middle">(app_drive.ps1)</text>
+
+  <rect class="box" x="540" y="190" width="190" height="70" rx="12"/>
+  <text class="t" x="635" y="216" text-anchor="middle">supervisor.py</text>
+  <text class="s" x="635" y="238" text-anchor="middle">keeps server + ssh -R alive</text>
+
+  <rect class="box" x="760" y="190" width="170" height="70" rx="12"/>
+  <text class="t" x="845" y="216" text-anchor="middle">~/.claude/projects</text>
+  <text class="s" x="845" y="238" text-anchor="middle">transcripts, read live</text>
+
+  <path class="a" d="M160 150 H233"/>
+  <text class="l" x="197" y="140" text-anchor="middle">HTTPS</text>
+  <path class="a" d="M538 225 C470 225 470 175 447 165"/>
+  <text class="l" x="455" y="262" text-anchor="middle">ssh -R (outbound)</text>
+  <path class="a" d="M447 130 H538"/>
+  <path class="a" d="M730 112 H758"/>
+  <path class="a" d="M845 166 V188"/>
+  <path class="a" d="M758 222 C740 200 735 180 720 166"/>
+</svg>

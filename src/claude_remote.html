@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Remote</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%277%27 fill=%27%23c96442%27/%3E%3Cpath d=%27M9 20l5-4-5-4M16 21h7%27 stroke=%27white%27 stroke-width=%272.6%27 fill=%27none%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E">
+<style>
+:root{--bg:#f7f6f3;--panel:#fff;--fg:#1f1e1c;--mute:#7a776f;--line:#e4e1da;--acc:#c96442;--user:#efe9df;--tool:#8a867c;--code:#f1efe9;--amber:#d4930f;--blue:#2f7de1;--shadow:0 4px 16px rgba(0,0,0,.14)}
+@media (prefers-color-scheme:dark){:root{--bg:#1c1b19;--panel:#252421;--fg:#ecebe7;--mute:#9a968c;--line:#3a3833;--acc:#e08a64;--user:#33302b;--tool:#8f8b81;--code:#2d2b27;--amber:#e8a93a;--blue:#5b9cf0;--shadow:0 4px 16px rgba(0,0,0,.5)}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Segoe UI",sans-serif;display:flex}
+#side{width:290px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--panel)}
+#side header{padding:12px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+#side header b{flex:1}
+button{font:inherit;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:8px;padding:5px 10px;cursor:pointer}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+#list{overflow:auto;flex:1}
+.sec{border-bottom:1px solid var(--line);padding:4px 0}
+.sh,.gh{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none;color:var(--mute)}
+.sh{padding:8px 12px 4px;font-size:12px;font-weight:600;letter-spacing:.02em}
+.gh{padding:5px 12px 3px 16px;font-size:13px}
+.sh:hover,.gh:hover{color:var(--fg)}
+.car{display:inline-block;width:10px;font-size:10px;transition:transform .15s}.fold>.sh .car,.fold>.gh .car{transform:rotate(-90deg)}
+.fold>.body{display:none}
+.cnt{margin-left:auto;font-size:11px;font-weight:400}
+.s{padding:5px 12px 5px calc(24px + var(--lv,0)*16px);cursor:pointer;border-radius:6px;margin:0 6px}
+.s:hover{background:var(--bg)}.s.on{background:var(--user)}.s.dead{opacity:.45;cursor:default}
+.s .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.s .m{font-size:11.5px;color:var(--mute);display:flex;gap:8px;white-space:nowrap}
+.kids{color:var(--mute);cursor:pointer}.kids:hover{color:var(--acc)}
+.kb.fold{display:none}
+.s .t{display:flex;align-items:center}.s .t .tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.ind{flex:none;display:inline-block;width:12px;height:12px;margin-right:6px;position:relative}
+.ind.running,.spin{border:2px solid var(--acc);border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+.ind.awaiting:after,.ind.unread:after{content:"";position:absolute;left:3px;top:3px;width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.ind.unread:after{background:var(--blue)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.add{margin-left:4px;border:none;background:none;color:var(--mute);padding:0 6px;font-size:16px;line-height:1;opacity:0;border-radius:6px}
+.add:hover{color:var(--acc);background:var(--bg)}.sh:hover .add,.gh:hover .add,.add:focus{opacity:1}
+@media (hover:none){.add{opacity:1}}
+.live{max-width:860px;margin:0 auto 12px;display:flex;gap:8px;align-items:center;color:var(--mute);font-size:13px;min-width:0}
+.live .spin{flex:none;width:12px;height:12px}
+.live .at{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;font-family:ui-monospace,Menlo,monospace}
+.uc{display:inline-flex;align-items:center;gap:3px;font-size:12.5px;color:var(--mute);border:1px solid var(--line);border-radius:8px;padding:1px 6px;background:var(--bg);cursor:pointer;user-select:none}
+.uc input{margin:0}
+#newlbl{font-weight:600;color:var(--fg)}
+#selmenu{position:fixed;z-index:20;display:none;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:3px;gap:2px;-webkit-user-select:none;user-select:none}
+#selmenu button{border:none;background:none;padding:5px 10px;font-size:13px;border-radius:6px}
+#selmenu button:hover{background:var(--bg)}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#top{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;min-height:50px}
+#top .ti{flex:1;min-width:0}#top .ti div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#top .sub{font-size:12px;color:var(--mute)}
+#menu{display:none}
+#chat{flex:1;overflow:auto;padding:16px}
+.msg{max-width:860px;margin:0 auto 12px}
+.msg.user .b{background:var(--user);border-radius:12px;padding:8px 12px;white-space:pre-wrap;word-wrap:break-word;margin-left:auto;width:fit-content;max-width:90%}
+.msg.assistant .b{word-wrap:break-word}
+.msg.tool{color:var(--tool);font-size:13px;font-family:ui-monospace,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.msg.tool:before{content:"⏺ "}
+.msg.note{text-align:center;font-size:12px;color:var(--mute)}.msg.note .b{display:inline-block;border:1px solid var(--line);border-radius:999px;padding:1px 10px}
+.msg.err .b{color:#d9534f;white-space:pre-wrap}
+.b pre{background:var(--code);padding:10px;border-radius:8px;overflow:auto;font-size:13px}
+.b code{background:var(--code);padding:1px 4px;border-radius:4px;font-size:.92em}.b pre code{background:none;padding:0}
+.b table{border-collapse:collapse;font-size:13px;display:block;overflow:auto}.b td,.b th{border:1px solid var(--line);padding:3px 7px}
+.plan,.wrap{max-width:860px;margin:0 auto 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:8px 12px;font-size:13.5px}
+.plan .h{font-size:12px;color:var(--mute);margin-bottom:4px}
+.plan .st{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.plan .ic{flex:none;width:14px;text-align:center}
+.plan .completed{color:var(--mute);text-decoration:line-through}
+.plan .completed .ic{text-decoration:none;color:#3a9a5b}
+.plan .in_progress{font-weight:600}.plan .in_progress .ic{color:var(--acc)}
+.wrap{border-left:3px solid var(--acc)}
+.wrap .ask{margin-top:6px;font-weight:600}
+.wrap .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.wrap .acts button{font-size:12.5px;padding:3px 10px}
+#foot{border-top:1px solid var(--line);padding:10px 16px;background:var(--panel)}
+#foot .row{max-width:860px;margin:0 auto;display:flex;gap:8px;align-items:flex-end}
+textarea{flex:1;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;resize:none;min-height:44px;max-height:40vh}
+select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px;max-width:100%}
+#newbox{max-width:860px;margin:0 auto 8px;display:none;gap:8px;align-items:center;font-size:13px;color:var(--mute)}
+.opts{max-width:860px;margin:6px auto 0;display:flex;gap:6px;flex-wrap:wrap}.opts select{font-size:12.5px;padding:2px 4px}
+#status{max-width:860px;margin:6px auto 0;font-size:12px;color:var(--mute);min-height:1em}
+#net{font-size:12px;color:var(--amber);white-space:nowrap}
+.msg.user.pending .b{opacity:.6}
+.msg.user.queued .b{opacity:.7;border:1px dashed var(--mute)}.msg.user.queued:after{content:"已排队，Claude 处理到时会读取";display:block;font-size:11.5px;color:var(--mute);text-align:right}
+.msg.user.failed .b{box-shadow:0 0 0 1.5px #d9534f}
+.fb{display:flex;gap:6px;align-items:center;justify-content:flex-end;margin-top:4px;font-size:12px;color:#d9534f;flex-wrap:wrap}
+.fb .bang{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:#d9534f;color:#fff;font-weight:700;font-size:11px}
+.fb .why{color:var(--mute)}
+.fb button{font-size:12px;padding:1px 8px}
+
+.b p{margin:.5em 0}.b>:first-child{margin-top:0}.b>:last-child{margin-bottom:0}
+.b h1{font-size:1.3em}.b h2{font-size:1.18em}.b h3{font-size:1.06em}.b h4,.b h5,.b h6{font-size:1em}
+.b h1,.b h2,.b h3,.b h4,.b h5,.b h6{margin:.9em 0 .35em;line-height:1.3;font-weight:650}
+.b ul,.b ol{margin:.4em 0;padding-left:1.5em}.b li{margin:.15em 0}.b li>p{margin:.25em 0}.b li.task{list-style:none;margin-left:-1.2em}
+.b blockquote{margin:.5em 0;padding:.1em .9em;border-left:3px solid var(--line);color:var(--mute)}
+.b hr{border:none;border-top:1px solid var(--line);margin:1em 0}
+.b a{color:var(--blue);text-decoration:none}.b a:hover{text-decoration:underline}
+.b a.fl{color:var(--acc);border-bottom:1px dashed currentColor}.b a.fl:hover{text-decoration:none;opacity:.85}
+.b a.fl code{color:inherit}
+.b img{max-width:100%}
+.b .tw{overflow:auto;margin:.5em 0}.b .tw table{display:table}
+.b th{background:var(--code);font-weight:600}
+.cb{margin:.6em 0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.cb .cbh{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 2px 10px;font-size:11.5px;color:var(--mute);background:var(--code);border-bottom:1px solid var(--line)}
+.cb .cbh button{border:none;background:none;color:var(--mute);font-size:11.5px;padding:2px 6px}.cb .cbh button:hover{color:var(--fg)}
+.cb pre{margin:0;border-radius:0}
+.msg.compact{text-align:center;font-size:12.5px;color:var(--mute)}
+.msg.compact .cl{display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.msg.compact .cl:before,.msg.compact .cl:after{content:"";flex:1;border-top:1px solid var(--line)}
+.msg.compact .cl:hover{color:var(--fg)}
+.msg.compact .cs{display:none;text-align:left;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:10px 14px;font-size:13.5px;max-height:60vh;overflow:auto;color:var(--fg)}
+.msg.compact.open .cs{display:block}
+
+#chips{max-width:860px;margin:0 auto 6px;display:flex;flex-wrap:wrap;gap:6px}#chips:empty{display:none}
+.qchip{flex-basis:100%;display:flex;gap:6px;align-items:flex-start;border-left:3px solid var(--acc);background:var(--bg);border-radius:6px;padding:4px 4px 4px 8px;font-size:12.5px;color:var(--mute)}
+.qchip .qt{flex:1;min-width:0;white-space:pre-wrap;word-wrap:break-word;max-height:4.7em;overflow:hidden}
+.fchip{position:relative;overflow:hidden;display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:4px;background:var(--bg);max-width:260px;font-size:12.5px;cursor:default}
+.fchip.ok{cursor:pointer}.fchip.err{border-color:#d9534f}.fchip.err small{color:#d9534f}
+.fchip img,.fchip .fi{flex:none;width:40px;height:40px;border-radius:5px;object-fit:cover}
+.fchip .fi{display:flex;align-items:center;justify-content:center;font-size:20px;background:var(--code)}
+.fchip .fn{min-width:0}.fchip .fn div{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}.fchip small{color:var(--mute)}
+.fchip .bar{position:absolute;left:0;bottom:0;height:3px;background:var(--acc);transition:width .2s}
+.chipx{flex:none;border:none;background:none;color:var(--mute);padding:0 5px;font-size:12.5px}.chipx:hover{color:var(--fg)}
+#attach{padding:5px 9px;font-size:16px;line-height:1.2}
+.msg.user .b blockquote{margin:0 0 6px;padding:1px 0 1px 9px;border-left:3px solid var(--mute);color:var(--mute);white-space:pre-wrap}
+.msg.user .b .uatt{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.msg.user .b .uatt:first-child{margin-top:0}
+.uimg{display:block;max-width:220px;max-height:220px;border-radius:8px;cursor:zoom-in;background:var(--code)}
+.uatf{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:4px 9px;background:var(--panel);color:var(--fg)!important;text-decoration:none;font-size:13px;border-bottom:1px solid var(--line)!important}
+.uimgw{border:none!important}
+body.drag:after{content:"松开即可添加附件";position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(201,100,66,.10);border:3px dashed var(--acc);font-size:18px;color:var(--acc);pointer-events:none}
+#viewer{display:none;flex-direction:column;width:46%;min-width:340px;flex:none;border-left:1px solid var(--line);background:var(--panel)}
+#viewer.full{position:fixed;inset:0;width:auto;min-width:0;z-index:30;border:none}
+#vhead{display:flex;gap:6px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);min-height:50px}
+#vhead .vt{flex:1;min-width:0}#vname{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vmeta{font-size:11.5px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vhead button{font-size:12.5px;padding:3px 8px;white-space:nowrap}
+#vbody{flex:1;overflow:auto;position:relative}
+#vbody iframe{border:none;width:100%;height:100%;display:block;background:#fff}
+#vbody video,#vbody audio{display:block;max-width:100%;max-height:100%;margin:12px auto}
+.vimg{display:flex;align-items:center;justify-content:center;min-height:100%;padding:12px;background:repeating-conic-gradient(var(--code) 0 25%,transparent 0 50%) 0 0/16px 16px}.vimg img{max-width:100%;height:auto}
+.vmd{padding:14px 18px;max-width:860px}
+.vcode{margin:0;padding:10px 0;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre;counter-reset:none;tab-size:4}
+.vcode .ln{display:inline-block;width:100%;padding-right:12px}.vcode .ln:before{content:attr(data-n);display:inline-block;width:4.2em;padding-right:1em;text-align:right;color:var(--mute);opacity:.6;user-select:none}
+.vcode .hl{background:rgba(212,147,15,.22)}
+.vmsg{padding:24px;color:var(--mute);text-align:center}.vmsg .spin{display:inline-block;width:12px;height:12px;vertical-align:middle}
+.vbtn{display:inline-block;border:1px solid var(--line);border-radius:8px;padding:5px 12px;color:var(--fg);text-decoration:none}
+@media (max-width:760px){#side{position:fixed;inset:0 auto 0 0;z-index:5;transform:translateX(-100%);transition:.2s;width:84%}#side.open{transform:none}#menu{display:inline-block}#chat{padding:12px}#foot{padding:8px 12px}.add{opacity:1}}
+</style>
+</head>
+<body>
+<aside id="side">
+  <header><b>Claude</b><button id="refresh" title="刷新">↻</button><button class="pri" id="new">新建</button></header>
+  <div id="list"></div>
+</aside>
+<main id="main">
+  <div id="top"><button id="menu">☰</button><div class="ti"><div id="title">选择一个会话</div><div class="sub" id="sub"></div></div><span id="net" style="display:none"></span><button id="stop" disabled>停止</button></div>
+  <div id="chat"></div>
+  <div id="foot">
+    <div id="newbox"><span id="newlbl"></span>工作目录 <select id="cwd"></select></div>
+    <div id="chips"></div>
+    <div class="row">
+      <button id="attach" title="添加图片或文件（也可以 Ctrl+V 粘贴、拖进来）">📎</button><input type="file" id="fpick" multiple hidden>
+      <textarea id="input" rows="1" placeholder="输入消息，Enter 发送，Shift+Enter 换行；可粘贴图片和文件"></textarea>
+      <button class="pri" id="send">发送</button>
+    </div>
+    <div class="opts">
+      <select id="model" title="模型"><option value="">模型：沿用</option><option value="claude-opus-5-5">Opus 5.5</option><option value="claude-fable-5-2">Fable 5.2</option><option value="claude-sonnet-5-5">Sonnet 5.5</option><option value="claude-haiku-5-5">Haiku 5.5</option></select>
+      <select id="effort" title="Effort"><option value="">Effort：沿用</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="xhigh">Extra</option><option value="max">Max</option></select>
+      <label class="uc" title="Ultracode（App 的 Effort 菜单里的开关）"><input type="checkbox" id="ultra">Ultracode</label>
+      <select id="perm" title="权限"><option value="">权限：沿用</option><option value="auto">Auto</option><option value="default">Manual</option><option value="acceptEdits">Accept edits</option><option value="plan">Plan</option><option value="bypassPermissions">Bypass permissions</option></select>
+    </div>
+    <div id="status"></div>
+  </div>
+</main>
+<aside id="viewer"><div id="vhead"><div class="vt"><div id="vname"></div><div id="vmeta"></div></div><button id="vcopy" title="复制完整路径">路径</button><button id="vdl" title="下载 / 另存为">下载</button><button id="vnew" title="在新标签页打开">↗</button><button id="vmode">全屏</button><button id="vclose" title="关闭">✕</button></div><div id="vbody"></div></aside>
+<div id="selmenu"><button id="selquote">引用回复</button><button id="selcopy">复制</button></div>
+<script>
+const $=s=>document.querySelector(s);
+let cur=null, isNew=false, busy=false, sessions=[], cwds=[];
+let sendId=null;            // session the /api/send stream of this page belongs to ('__new__' until init)
+let newIn=null;             // {kind,name,path} preset by a group's "+" for the next new chat
+let ucDirty=false;          // the user touched #ultra on this page since it was last initialised
+let cwdSig='';              // last cwds list rendered into #cwd
+let watchES=null, watchId=null, watchEnded={};  // /api/watch stream (turn started elsewhere)
+let act='思考中…', live=null;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// ---- weak network: local store, retrying fetch, per-session drafts, failed messages ----
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}};
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const enc=encodeURIComponent;
+let netBad=0;
+function netState(ok){netBad=ok?0:netBad+1;const n=$('#net');n.textContent=netBad?'网络不稳，重试中…':'';n.style.display=netBad?'':'none'}
+async function api(url,{method='GET',body=null,timeout=25000,tries=4}={}){   // GET/stop only; sends go through sendText
+  let last;
+  for(let i=0;i<tries;i++){
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),timeout);
+    try{
+      const r=await fetch(url,{method,body:body&&JSON.stringify(body),headers:body?{'Content-Type':'application/json'}:{},signal:ac.signal,cache:'no-store'});
+      if(r.status===401){location.replace('/login');await sleep(60000)}
+      if(r.status>=500&&r.status!==503)throw new Error('HTTP '+r.status);
+      const j=await r.json();clearTimeout(tm);netState(true);return j;
+    }catch(e){clearTimeout(tm);last=e;netState(false);if(i<tries-1)await sleep(Math.min(8000,1000*2**i))}
+  }
+  throw last;
+}
+function uuid(){try{return crypto.randomUUID()}catch(e){return Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)}}
+async function copyText(t){
+  try{await navigator.clipboard.writeText(t);setStatus('已复制');return}catch(e){}
+  const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
+  try{document.execCommand('copy');setStatus('已复制')}catch(e){setStatus('复制失败')}a.remove();
+}
+// chat history cache: shown at once when switching, refreshed only if the transcript changed
+const HMAX=40;
+function hGet(id){return LS.get('cr-h:'+id,null)}
+function hPut(id,v,items){
+  const idx=LS.get('cr-hidx',[]).filter(x=>x!==id);idx.unshift(id);
+  while(idx.length>HMAX)LS.del('cr-h:'+idx.pop());
+  while(!LS.set('cr-h:'+id,{v,items,t:Date.now()})&&idx.length>1)LS.del('cr-h:'+idx.pop());   // quota full: drop the oldest
+  LS.set('cr-hidx',idx);
+}
+// one draft per chat ('__new__' for the new-chat box)
+const dKey=()=>isNew?'cr-d:__new__':cur?'cr-d:'+cur.id:'';
+function saveDraft(){saveX();const k=dKey();if(!k)return;const v=$('#input').value;v.trim()?LS.set(k,v):LS.del(k)}
+function loadDraft(){const k=dKey(),v=k?LS.get(k,''):'';$('#input').value=typeof v==='string'?v:'';autosize();loadX()}
+// messages not confirmed sent: kept per chat, shown with "!" (copy / resend with the same id / delete)
+const inflight=new Set();
+const fKey=id=>'cr-f:'+(id||'__new__');
+const fList=id=>LS.get(fKey(id),[]);
+function fSave(id,l){l.length?LS.set(fKey(id),l):LS.del(fKey(id))}
+function fAdd(id,m){const l=fList(id).filter(x=>x.cid!==m.cid);l.push(m);fSave(id,l)}
+function fDel(id,cid){fSave(id,fList(id).filter(x=>x.cid!==cid))}
+function failedBubble(id,m,d){
+  d=d||add('user',m.text);d.classList.remove('pending');d.classList.add('failed');
+  d.querySelector('.fb')?.remove();
+  const bar=el('div','fb',`<span class="bang">!</span><span class="why">${esc(m.err||'没有发出')}</span>`);
+  for(const [lab,fn] of [['复制',()=>copyText(m.text)],
+      ['重发',()=>{if(busy){setStatus('上一条还在投递，几秒后再重发');return}d.remove();sendText(m.text,{resend:m})}],
+      ['删除',()=>{fDel(id,m.cid);d.remove()}]]){const b=document.createElement('button');b.textContent=lab;b.onclick=fn;bar.appendChild(b)}
+  d.appendChild(bar);return d;
+}
+function showFailed(id){for(const m of fList(id))if(!inflight.has(m.cid))failedBubble(id,m)}
+// ---- Markdown (GFM subset, the same things the App draws) + local file links ----
+
+const URL_RE=/^(https?:|mailto:)/i;
+function fileRef(s){   // a local file reference (link target or path-looking text) -> clean path, else null
+  s=(s||'').trim().replace(/^<|>$/g,'');
+  if(!s||URL_RE.test(s)||s.startsWith('#')||/^[a-z][a-z0-9+.-]*:\/\//i.test(s))return null;
+  try{s=decodeURI(s)}catch(e){}
+  return s;
+}
+const PATHISH=/^(?:[A-Za-z]:[\\/]|~[\\/]|\.{1,2}[\\/]|\/|[\w.@-]+[\\/])[^\s`'"<>|*?]*\.[A-Za-z0-9]{1,8}(?::\d+(?::\d+)?)?$/;
+const BARE_PATH=/(^|[\s(（「“:：])((?:[A-Za-z]:\\|~\/)[^\s`'"<>|*?，。；、）」”]*\.[A-Za-z0-9]{1,8}(?::\d+)?)/g;
+function fileA(path,inner){return `<a class="fl" href="#" data-p="${esc(path)}" title="${esc(path)}">${inner}</a>`}
+function inl(src){
+  const keep=[];const K=h=>{keep.push(h);return `\u0001${keep.length-1}\u0001`};
+  let s=src.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g,(_,q,c)=>{c=c.replace(/^ (.*) $/,'$1');
+    return K(PATHISH.test(c.trim())?fileA(c.trim(),`<code>${esc(c)}</code>`):`<code>${esc(c)}</code>`)});
+  s=s.replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g,(m,alt,u)=>URL_RE.test(u)?K(`<img src="${esc(u)}" alt="${esc(alt)}">`):(fileRef(u)?K(fileA(fileRef(u),'🖼 '+esc(alt||u))):m));
+  s=s.replace(/\[((?:[^\[\]]|\[[^\]]*\])+)\]\((<[^>]+>|[^()\s]*(?:\([^)]*\)[^()\s]*)*)(?:\s+"[^"]*")?\)/g,(m,t,u)=>{
+    if(URL_RE.test(u))return K(`<a href="${esc(u)}" target="_blank" rel="noopener">${inl(t)}</a>`);
+    const f=fileRef(u);return f?K(fileA(f,inl(t))):m});
+  s=s.replace(/<(https?:\/\/[^>\s]+)>/g,(_,u)=>K(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
+  s=s.replace(/(^|[^"'(=\w])(https?:\/\/[^\s<>"'）)\]，。]+[^\s<>"'）)\]，。.,;:!?])/g,(_,a,u)=>a+K(`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(u)}</a>`));
+  s=s.replace(BARE_PATH,(_,a,p)=>a+K(fileA(p,esc(p))));
+  s=esc(s);
+  s=s.replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g,'<strong>$1</strong>').replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?!\w)/g,'$1<strong>$2</strong>')
+     .replace(/(^|[^*\w])\*(?=[^\s*])([^*\n]*?[^\s*])\*(?!\*)/g,'$1<em>$2</em>').replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?!\w)/g,'$1<em>$2</em>')
+     .replace(/~~(?=\S)([\s\S]*?\S)~~/g,'<del>$1</del>');
+  s=s.replace(/ {2,}\n|\\\n|\n/g,'<br>');   // like the App: a single newline stays a line break
+  return s.replace(/\u0001(\d+)\u0001/g,(_,i)=>keep[+i]);
+}
+function md(src){
+  const L=String(src||'').replace(/\r\n?/g,'\n').replace(/\t/g,'    ').split('\n');
+  return blocks(L);
+}
+const LI=/^( *)([-*+]|\d{1,9}[.)])( +|$)/;
+function blocks(L){
+  let out='',i=0;
+  const isBlank=l=>!l.trim();
+  const startsBlock=l=>/^ {0,3}(```|~~~|#{1,6}( |$)|>|([-*_]) *\3 *\3[-*_ ]*$)/.test(l)||LI.test(l);
+  while(i<L.length){
+    const l=L[i];
+    if(isBlank(l)){i++;continue}
+    let m;
+    if((m=l.match(/^( {0,3})(```+|~~~+)\s*([^`\s]*)[^`]*$/))){   // fenced code
+      const fence=m[2],ind=m[1].length,lang=m[3];const code=[];i++;
+      while(i<L.length&&!L[i].trim().startsWith(fence)){code.push(L[i].slice(Math.min(ind,L[i].search(/\S|$/))));i++}
+      i++;
+      out+=`<div class="cb"><div class="cbh"><span>${esc(lang)}</span><button class="cpy" title="复制">复制</button></div><pre><code>${esc(code.join('\n'))}</code></pre></div>`;continue;
+    }
+    if((m=l.match(/^ {0,3}(#{1,6})(?: +(.*?))?(?: +#+)? *$/))){const n=m[1].length;out+=`<h${n}>${inl(m[2]||'')}</h${n}>`;i++;continue}
+    if(/^ {0,3}([-*_])( *\1){2,} *$/.test(l)){out+='<hr>';i++;continue}
+    if(/^ {0,3}>/.test(l)){const q=[];while(i<L.length&&!isBlank(L[i])&&(/^ {0,3}>/.test(L[i])||!startsBlock(L[i]))){q.push(L[i].replace(/^ {0,3}> ?/,''));i++}
+      out+=`<blockquote>${blocks(q)}</blockquote>`;continue}
+    if(l.includes('|')&&i+1<L.length&&/^ *\|?( *:?-+:? *\|)+ *(:?-+:? *)?\|? *$/.test(L[i+1])&&L[i+1].includes('-')){
+      const cells=r=>{r=r.trim().replace(/^\|/,'').replace(/\|$/,'');return r.split(/(?<!\\)\|/).map(c=>c.trim().replace(/\\\|/g,'|'))};
+      const al=cells(L[i+1]).map(c=>c.startsWith(':')&&c.endsWith(':')?'center':c.endsWith(':')?'right':'');
+      const row=(r,t)=>'<tr>'+cells(r).map((c,k)=>`<${t}${al[k]?` style="text-align:${al[k]}"`:''}>${inl(c)}</${t}>`).join('')+'</tr>';
+      let h='<div class="tw"><table><thead>'+row(l,'th')+'</thead><tbody>';i+=2;
+      while(i<L.length&&!isBlank(L[i])&&L[i].includes('|')){h+=row(L[i],'td');i++}
+      out+=h+'</tbody></table></div>';continue;
+    }
+    if((m=l.match(LI))){   // list: items at this indent, each item's body parsed recursively
+      const base=m[1].length,ordered=/\d/.test(m[2]),start=ordered?parseInt(m[2]):1;let items=[],loose=false;
+      while(i<L.length){
+        const mm=L[i].match(LI);
+        if(!mm||mm[1].length!==base||/\d/.test(mm[2])!==ordered)break;
+        const w=mm[0].length===mm[1].length+mm[2].length?mm[0].length+1:mm[0].length;
+        const body=[L[i].slice(mm[0].length)];i++;
+        while(i<L.length){
+          const t=L[i];
+          if(isBlank(t)){let j=i;while(j<L.length&&isBlank(L[j]))j++;
+            if(j<L.length&&L[j].search(/\S/)>base&&!(LI.test(L[j])&&L[j].match(LI)[1].length===base)){if(j<L.length&&L[j].search(/\S/)>=w)loose=loose||!LI.test(L[j]);body.push(...L.slice(i,j).map(()=>''));i=j;continue}
+            if(j<L.length&&(mm2=L[j].match(LI))&&mm2[1].length===base)loose=true;
+            break}
+          const ind=t.search(/\S/);
+          if(ind>base){body.push(t.slice(Math.min(ind,w)));i++;continue}
+          if(LI.test(t)||startsBlock(t))break;
+          body.push(t);i++;   // lazy continuation
+        }
+        while(i<L.length&&isBlank(L[i])&&i+1<L.length&&(m=L[i+1].match(LI))&&m[1].length===base){i++}
+        items.push(body);
+      }
+      const tag=ordered?'ol':'ul';
+      out+=`<${tag}${ordered&&start!==1?` start="${start}"`:''}>`+items.map(b=>{
+        let tk=b[0].match(/^\[([ xX])\] +/);if(tk)b[0]=b[0].slice(tk[0].length);
+        let h=blocks(b);if(!loose)h=h.replace(/^<p>([\s\S]*?)<\/p>/,'$1');
+        return `<li${tk?' class="task"':''}>${tk?`<input type="checkbox" disabled${tk[1]!==' '?' checked':''}> `:''}${h}</li>`}).join('')+`</${tag}>`;
+      continue;
+    }
+    const p=[];while(i<L.length&&!isBlank(L[i])&&!(p.length&&startsBlock(L[i]))&&!(p.length&&L[i].includes('|')&&i+1<L.length&&/^ *\|?( *:?-+:? *\|)/.test(L[i+1]))){p.push(L[i].replace(/^ {1,3}/,''));i++}
+    if(!p.length){p.push(L[i]);i++}
+    out+=`<p>${inl(p.join('\n'))}</p>`;
+  }
+  return out;
+}
+let mm2=null;
+let turnPlan=null;
+function planHTML(items,done){
+  const n=items.filter(x=>x.status==='completed').length;
+  return `<div class="h">任务列表 ${n}/${items.length}${done?' · 本轮已结束':''}</div>`+items.map(x=>`<div class="st ${x.status}"><span class="ic">${x.status==='completed'?'✓':x.status==='in_progress'?'●':'○'}</span><span>${esc(x.content)}</span></div>`).join('');
+}
+function tailLive(){const c=$('#chat');if(live&&live.parentNode===c&&c.lastChild!==live)c.appendChild(live)}  // activity line stays last
+function addEv(ev){   // plan / wrap events from history or the live stream
+  const c=$('#chat'),stick=c.scrollHeight-c.scrollTop-c.clientHeight<80;
+  if(ev.items&&ev.items.length){
+    if(!turnPlan){turnPlan=document.createElement('div');turnPlan.className='plan';c.appendChild(turnPlan)}
+    turnPlan.innerHTML=planHTML(ev.items,ev.type==='wrap');
+  }
+  if(ev.type==='wrap'&&(ev.recap||ev.ask)){
+    const d=document.createElement('div');d.className='wrap';
+    d.innerHTML=`<div>${esc(ev.recap||'')}</div>${ev.ask?`<div class="ask">${esc(ev.ask)}</div>`:''}<div class="acts"></div>`;
+    for(const a of ev.actions||[]){const b=document.createElement('button');b.textContent=a;b.title='填入输入框';b.onclick=()=>{$('#input').value=a;autosize();$('#input').focus()};d.querySelector('.acts').appendChild(b)}
+    c.appendChild(d)}
+  if(ev.type==='wrap')turnPlan=null;   // what follows (closing message, errors, the next turn) goes below the card
+  tailLive();
+  if(stick)c.scrollTop=c.scrollHeight;
+}
+function addQueued(t){const d=add('user',t);d.classList.add('queued');d.dataset.q=t}
+function dropQueued(t){for(const d of document.querySelectorAll('#chat .msg.queued'))if(d.dataset.q===t){d.remove();break}}
+function add(role,text,imgs){
+  if(role==='user'||role==='peer'||role==='err')turnPlan=null;
+  const d=document.createElement('div');d.className='msg '+role;
+  if(role==='tool'){d.textContent=text;d.title=text}
+  else if(role==='compact'||role==='peer'){const nl=role==='peer'?text.indexOf('\n'):-1,lab=role==='peer'?'来自「'+text.slice(0,nl)+'」的消息':'对话已压缩';
+    if(role==='peer'){text=text.slice(nl+1);d.className='msg compact'}
+    d.innerHTML='<div class="cl" title="点击展开"></div><div class="cs b"></div>';
+    const cl=d.querySelector('.cl');cl.textContent=lab+' ▸';cl.onclick=()=>{const o=d.classList.toggle('open');cl.textContent=lab+' '+(o?'▾':'▸');if(o&&!d.querySelector('.cs').innerHTML)d.querySelector('.cs').innerHTML=md(text)}}
+  else{const b=document.createElement('div');b.className='b';
+    if(role==='assistant')b.innerHTML=md(text);else if(role==='user')b.innerHTML=userHTML(text,imgs);else b.textContent=text;d.appendChild(b)}
+  const c=$('#chat');const stick=c.scrollHeight-c.scrollTop-c.clientHeight<80;
+  if(turnPlan&&turnPlan.parentNode===c)c.insertBefore(d,turnPlan);else c.appendChild(d);  // checklist stays under the turn's latest output
+  tailLive();
+  if(stick)c.scrollTop=c.scrollHeight;return d;
+}
+// ---- live activity line (spinner + what is running now) ----
+function curRunning(){
+  if(isNew)return busy&&sendId==='__new__';
+  if(!cur)return false;
+  return (busy&&sendId===cur.id)||watchId===cur.id||cur.status==='running';
+}
+function updRun(){
+  const r=curRunning();
+  $('#send').disabled=busy;$('#stop').disabled=!(r&&cur);
+  const c=$('#chat');
+  if(r){
+    if(!live){live=document.createElement('div');live.className='live';live.innerHTML='<span class="spin"></span><span class="at"></span>'}
+    live.querySelector('.at').textContent=act;live.title=act;
+    if(live.parentNode!==c){const stick=c.scrollHeight-c.scrollTop-c.clientHeight<80;c.appendChild(live);if(stick)c.scrollTop=c.scrollHeight}
+    else tailLive();
+  }else if(live&&live.parentNode)live.remove();
+}
+function setAct(t){act=t;updRun()}
+function render(ev){   // shared by the send stream and the watch stream
+  if(ev.type==='text'){add('assistant',ev.text);setAct('思考中…')}
+  else if(ev.type==='tool'){add('tool',ev.text);setAct(ev.text)}
+  else if(ev.type==='queued')addQueued(ev.text);
+  else if(ev.type==='user'){dropQueued(ev.text);add('user',ev.text,ev.imgs);setAct('思考中…')}
+  else if(ev.type==='turn'){turnPlan=null;setAct('思考中…')}
+  else if(ev.type==='peer')add('peer',ev.text);
+  else if(ev.type==='err')add('err',ev.text);
+  else if(ev.type==='note')add('note',ev.text);
+  else if(ev.type==='compact')add('compact',ev.text);
+  else if(ev.type==='plan'||ev.type==='wrap')addEv(ev);
+}
+// ---- sidebar ----
+function ago(t){const s=Date.now()/1000-t;return s<60?'刚刚':s<3600?Math.floor(s/60)+' 分钟前':s<86400?Math.floor(s/3600)+' 小时前':Math.floor(s/86400)+' 天前'}
+let fold={};try{fold=JSON.parse(localStorage.getItem('cr-fold')||'{}')}catch(e){}
+function saveFold(){try{localStorage.setItem('cr-fold',JSON.stringify(fold))}catch(e){}}
+const isFold=(k,def)=>k in fold?fold[k]:def;
+function el(tag,cls,html){const e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e}
+function toggler(box,key,def){box.classList.toggle('fold',isFold(key,def));return()=>{fold[key]=!box.classList.contains('fold');box.classList.toggle('fold');saveFold()}}
+const hasCur=n=>cur&&(n.id===cur.id||n.children.some(hasCur));
+const stOf=n=>n.status||(n.running?'running':'idle');
+const ST_TIP={running:'运行中',awaiting:'等你处理',unread:'有未读回复',idle:''};
+function kidStats(ns,o={running:0,awaiting:0,unread:0}){for(const n of ns){const s=stOf(n);if(s in o)o[s]++;kidStats(n.children,o)}return o}
+function addBtn(nw){const b=el('button','add','+');b.title='在「'+nw.name+'」新建对话';b.onclick=e=>{e.stopPropagation();newChat(nw)};return b}
+function item(n,lv,parent){
+  const d=el('div','s'+(n.id?'':' dead')+(cur&&n.id&&n.id===cur.id?' on':''));d.dataset.id=n.id||'';d.style.setProperty('--lv',lv);
+  const st=stOf(n);
+  d.title=n.title+(ST_TIP[st]?' · '+ST_TIP[st]:'')+(n.id?'':'（App 里有，但本机没有对话记录）');
+  const nk=n.children.length;
+  d.innerHTML=`<div class="t"><span class="ind ${st}"></span><span class="tt">${esc(n.title)}</span></div><div class="m"><span>${ago(n.mtime)}</span>${nk?`<span class="kids"></span>`:''}</div>`;
+  if(n.id)d.onclick=()=>open(n.id);
+  parent.appendChild(d);
+  if(nk){const kb=el('div','kb');parent.appendChild(kb);
+    const key='k:'+n.local,k=d.querySelector('.kids'),ks=kidStats(n.children);
+    const extra=(ks.running?` · ${ks.running} 运行中`:'')+(ks.awaiting?` · ${ks.awaiting} 待处理`:'')+(ks.unread?` · ${ks.unread} 未读`:'');
+    kb.classList.toggle('fold',isFold(key,!n.children.some(hasCur)));
+    const sync=()=>{k.textContent=(kb.classList.contains('fold')?'▸ ':'▾ ')+nk+' 个子会话'+extra};sync();
+    k.onclick=e=>{e.stopPropagation();kb.classList.toggle('fold');fold[key]=kb.classList.contains('fold');saveFold();sync()};
+    for(const c of n.children)item(c,lv+1,kb)}
+}
+const count=ns=>ns.reduce((a,n)=>a+1+count(n.children),0);
+function setCwdOptions(){
+  const sel=$('#cwd'),v=sel.value,sig=JSON.stringify(cwds);
+  if(sig===cwdSig||document.activeElement===sel)return;   // unchanged, or the user is picking: don't rebuild (keeps value, keeps dropdown open)
+  cwdSig=sig;
+  sel.innerHTML=cwds.map(c=>`<option>${esc(c)}</option>`).join('');
+  if(v)ensureCwd(v);
+}
+function ensureCwd(p){const sel=$('#cwd');if(!p)return;if(![...sel.options].some(o=>o.value===p)){const o=document.createElement('option');o.textContent=p;sel.insertBefore(o,sel.firstChild)}sel.value=p}
+let listing=null,listV='';
+function loadList(){
+  if(listing)return listing;   // never two refreshes at once
+  listing=(async()=>{
+    const r=await api('/api/sessions'+(listV?'?v='+listV:''),{tries:2});
+    if(r.same){syncCur();return}
+    listV=r.v||'';LS.set('cr-list',r);   // last sidebar: shown at once on the next page load
+    renderList(r);
+  })().finally(()=>{listing=null});
+  return listing;
+}
+function renderList(r){
+  {
+    sessions=r.sessions;cwds=r.cwds;
+    const L=$('#list'),top=L.scrollTop,frag=document.createDocumentFragment();
+    for(const sec of r.sections){
+      const box=el('div','sec'),sk='s:'+sec.id,all=sec.groups.flatMap(g=>g.items);
+      const h=el('div','sh',`<span class="car">▾</span>${esc(sec.name)}<span class="cnt">${count(all)}</span>`);
+      const secNew=sec.groups.length===1&&!sec.groups[0].name&&sec.groups[0].new;   // manual group: "+" on the section header
+      if(secNew)h.appendChild(addBtn(secNew.name?secNew:Object.assign({},secNew,{name:sec.name})));
+      box.appendChild(h);h.onclick=toggler(box,sk,sec.collapsed&&!all.some(hasCur));
+      const body=el('div','body');box.appendChild(body);
+      for(const g of sec.groups){
+        let tgt=body;
+        if(g.name){const gb=el('div','grp'),gh=el('div','gh',`<span class="car">▾</span>📁 ${esc(g.name)}<span class="cnt">${count(g.items)}</span>`);
+          if(g.new)gh.appendChild(addBtn(g.new));
+          gh.title=g.path||'';gb.appendChild(gh);gh.onclick=toggler(gb,'g:'+(g.path||g.name),false);
+          tgt=el('div','body');gb.appendChild(tgt);body.appendChild(gb)}
+        for(const n of g.items)item(n,0,tgt)}
+      frag.appendChild(box)}
+    L.replaceChildren(frag);L.scrollTop=top;
+    setCwdOptions();
+    syncCur();
+  }
+}
+function syncCur(){   // fold the fresh list data into the open session (status / settings), follow a turn started elsewhere
+  if(!cur||isNew)return;
+  const f=sessions.find(s=>s.id===cur.id);if(!f)return;
+  const was=cur.status,untitled=cur.title===cur.id;Object.assign(cur,f);
+  if(untitled){$('#title').textContent=cur.title;$('#sub').textContent=`${cur.cwd||''} · ${cur.model||''}`}
+  if(!ucDirty)setUltra(cur.ultracode);   // follow App-side changes unless the user changed the box here
+  if(cur.status==='running'&&!watchId&&!(busy&&sendId===cur.id)&&Date.now()-(watchEnded[cur.id]||0)>30000){
+    if(was!=='running')open(cur.id,true);   // reload history so the prompt typed elsewhere shows, then follow
+    else startWatch(cur.id);
+  }
+  // not followed live (phone was away, a turn ran between two polls...): the transcript moved on -> reload
+  else if(f.tv&&!watchId&&!busy&&!opening&&f.tv!==loadedV[cur.id])open(cur.id,true);
+  updRun();
+}
+setInterval(()=>{if(document.visibilityState==='visible')loadList().catch(()=>{})},8000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadList().catch(()=>{})});
+// ---- watch stream for a turn this page did not start ----
+function closeWatch(){if(watchES){watchES.close();watchEnded[watchId]=Date.now()}watchES=null;watchId=null}
+function startWatch(id,v){
+  if(watchId===id||(busy&&sendId===id))return;   // never two streams for one session
+  closeWatch();
+  const es=new EventSource('/api/watch?id='+encodeURIComponent(id)+(/^\d+-/.test(v||'')?'&from='+v.split('-')[0]:''));watchES=es;watchId=id;watchAt=Date.now();
+  setStatus('运行中，实时跟随…（现在发送会排队）');
+  es.onmessage=m=>{
+    if(watchES!==es)return;
+    wRetry[id]=0;watchAt=Date.now();
+    let ev;try{ev=JSON.parse(m.data)}catch(e){return}
+    if(ev.type==='ping')return;
+    if(ev.type==='status'){if(cur&&cur.id===id)cur.status=ev.status}
+    else if(ev.type==='done'){closeWatch();if(cur&&cur.id===id){cur.status='idle';setStatus('')}updRun();loadList().catch(()=>{})}
+    else render(ev);
+  };
+  // link dropped: reload what was missed (cached history + version check) and follow again
+  es.onerror=()=>{if(watchES!==es)return;closeWatch();delete watchEnded[id];rejoin(id)};
+  updRun();
+}
+const wRetry={};
+// phones freeze background pages and drop links silently: no event (the server pings every 15 s) -> reload and follow again
+let watchAt=0,sendAC=null,sendAt=0;
+function checkLinks(limit){
+  if(watchES&&Date.now()-watchAt>limit){const id=watchId;closeWatch();delete watchEnded[id];if(cur&&!isNew&&cur.id===id)open(id,true)}
+  if(sendAC&&Date.now()-sendAt>limit)sendAC.abort();   // retried / handed over with the same cid, never sent twice
+}
+setInterval(()=>checkLinks(45000),5000);
+for(const n of ['visibilitychange','pageshow','online'])(n==='visibilitychange'?document:window).addEventListener(n,()=>{if(document.visibilityState==='visible')checkLinks(20000)});
+function rejoin(id){
+  const n=wRetry[id]=(wRetry[id]||0)+1;
+  if(cur&&cur.id===id)setStatus('连接中断，'+Math.min(15,2**(n-1))+' 秒后自动重连并补上漏掉的内容…');
+  setTimeout(()=>{if(cur&&!isNew&&cur.id===id&&!watchId&&!(busy&&sendId===id))open(id,true)},Math.min(15000,1000*2**(n-1)));
+}
+// ---- open / send / stop ----
+const loadedV={};let opening=0;
+function renderItems(id,items,keep){
+  const c=$('#chat'),at=keep&&c.scrollHeight-c.scrollTop-c.clientHeight>80?c.scrollTop:null;
+  $('#chat').innerHTML='';turnPlan=null;
+  for(const it of items){if(it.role==='turn')turnPlan=null;else if(it.role==='plan'||it.role==='wrap')addEv(it);else if(it.role==='queued')addQueued(it.text);else add(it.role,it.text,it.imgs)}
+  showFailed(id);
+  c.scrollTop=at!=null?at:c.scrollHeight;
+}
+async function open(id,quiet){
+  const same=!isNew&&!!cur&&cur.id===id;
+  if(!same)saveDraft();
+  if(!quiet||!same)closeWatch();
+  isNew=false;newIn=null;$('#newbox').style.display='none';
+  cur=sessions.find(s=>s.id===id)||(same?cur:{id,title:id});cur=Object.assign({},cur);location.hash=id;
+  if(!same)loadDraft();
+  $('#title').textContent=cur.title;$('#sub').textContent=`${cur.cwd||''} · ${cur.model||''}`;
+  if(!quiet){
+    for(const k of ['model','effort','perm']){const v=cur[k]||'',sel=$('#'+k);sel.value=[...sel.options].some(o=>o.value===v)?v:''}  // show this session's App settings
+    setUltra(cur.ultracode);
+    $('#side').classList.remove('open');
+  }
+  hideSel();act='思考中…';
+  document.querySelectorAll('.s').forEach(e=>e.classList.toggle('on',!!id&&e.dataset.id===id));
+  const c=hGet(id);
+  if(!(same&&quiet)){   // switching: show the cached copy at once, no waiting on the network
+    if(c)renderItems(id,c.items);
+    else{$('#chat').innerHTML='';turnPlan=null;add('note','加载中…');showFailed(id)}
+  }
+  let r;opening++;
+  try{r=await api('/api/history?id='+enc(id)+(c&&c.v?'&v='+enc(c.v):''))}
+  catch(e){
+    if(!cur||cur.id!==id)return;
+    if(!c&&!(same&&quiet)){$('#chat').innerHTML='';add('err','网络不通，读不到这个会话的记录（本机也没有缓存）。网络恢复后会自动重试。');showFailed(id)}
+    setStatus(c?'网络不通：显示的是本地缓存（'+ago(c.t/1000)+'）':'网络不通');
+    updRun();return;
+  }finally{opening--}
+  loadedV[id]=r.v;
+  if(!cur||cur.id!==id)return;   // switched away meanwhile
+  if(!r.same){hPut(id,r.v,r.items);renderItems(id,r.items,same&&quiet)}
+  if(busy&&sendId===id)setStatus('运行中…');
+  else if(cur.status==='running'||r.running)startWatch(id,r.v);
+  else setStatus('');
+  updRun();
+}
+function setUltra(v){const u=$('#ultra');ucDirty=false;u.indeterminate=v==null;u.checked=!!v;u.title=v==null?'沿用 App 默认（点一下才会改）':''}
+function setStatus(t){$('#status').textContent=t}
+function setBusy(b){busy=b;updRun()}
+function send(){
+  const raw=$('#input').value.trim();if(busy)return;
+  if(!raw&&!xs.quotes.length&&!xs.files.some(f=>f.state==='ok'))return;
+  if(!cur&&!isNew){setStatus('先选择会话或新建');return}
+  if(xs.files.some(f=>f.state==='up')){setStatus('附件还在上传，传完再发');return}
+  if(xs.files.some(f=>f.state==='err')){setStatus('有附件上传失败：点「重试」或移除后再发');return}
+  const text=compose(raw);
+  xs={quotes:[],files:[]};saveX();drawChips();
+  sendText(text,{});
+}
+// Every attempt of one message carries the same cid and the server delivers a cid at most once,
+// so retrying after a lost reply never doubles it. Until the server confirms, the text sits in this
+// chat's "!" list in localStorage (survives reloads); confirmed -> removed.
+async function sendText(text,o){
+  if(busy)return;
+  const rs=o.resend||null;
+  let confirmBypass=false;
+  if($('#perm').value==='bypassPermissions'&&(isNew||cur.perm!=='bypassPermissions')){
+    confirmBypass=confirm('App 要求确认：切到 Bypass permissions 后，这个会话里 Claude 执行命令、改文件都不再逐项征求你同意。确定切换？');
+    if(!confirmBypass){setStatus('未发送：没有确认 Bypass');if(rs)failedBubble(isNew?null:cur.id,rs);return}
+  }
+  const uc=$('#ultra').checked,cid=rs?rs.cid:uuid();
+  const nin=isNew&&newIn?{kind:newIn.kind,name:newIn.name,path:newIn.path}:null;
+  const body={id:isNew?null:cur.id,text,cid,model:$('#model').value,effort:$('#effort').value,perm:$('#perm').value,confirm_bypass:confirmBypass,
+    cwd:isNew?((rs&&rs.cwd)||$('#cwd').value):'',
+    ultracode:!ucDirty?null:(isNew?uc:(uc!==!!cur.ultracode?uc:null)),new_in:isNew?((rs&&rs.new_in)||nin):null};
+  const fid=body.id;   // null = new chat
+  if(!isNew)closeWatch();   // this page's own stream takes over
+  sendId=isNew?'__new__':cur.id;
+  const viewing=()=>sendId==='__new__'?isNew:!!(cur&&!isNew&&cur.id===sendId);
+  if(!rs){$('#input').value='';autosize();saveDraft()}
+  inflight.add(cid);
+  const rec={cid,text,t:Date.now(),err:'发送时网络中断，不确定是否发出（点重发不会重复）',cwd:body.cwd,new_in:body.new_in};
+  fAdd(fid,rec);
+  const ub=add('user',text);ub.classList.add('pending');
+  act='发送中…';setBusy(true);setStatus('发送中…');
+  const t0=Date.now();let sent=false,streamOk=false,newSid=null,handed=false;
+  const fail=err=>{rec.err=err;fAdd(fid,rec);if(viewing())failedBubble(fid,rec,ub);else ub.remove()};
+  const confirmed=()=>{sent=true;fDel(fid,cid);ub.classList.remove('pending')};
+  try{
+    let res=null;
+    for(let i=0;i<5&&!res;i++){
+      sendAC=new AbortController();sendAt=Date.now()+30000;   // driving the App takes a while: 75 s before the watchdog retries
+      try{res=await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:sendAC.signal});sendAt=Date.now();netState(true)}
+      catch(e){netState(false);if(i<4){const w=Math.min(8000,1500*2**i);if(viewing())setStatus(`网络不稳，${w/1000} 秒后重试发送（${i+1}/4）…`);await sleep(w)}}
+    }
+    if(!res){fail('网络不通，没能发出（点重发不会重复）');if(viewing())setStatus('');return}
+    if((res.headers.get('Content-Type')||'').includes('application/json')){
+      const j=await res.json().catch(()=>({}));
+      if(j.login){location.replace('/login');return}
+      if(j.dup){confirmed();newSid=j.sid||null;if(viewing())setStatus(j.state==='pending'?'上一次发送还在处理，转为跟随…':'这条已经发出过，没有重复发送');return}
+      fail(j.error||('HTTP '+res.status));if(viewing())setStatus('');return;   // server: nothing was sent
+    }
+    confirmed();act='思考中…';if(viewing())setStatus('已发出，等待回复…');updRun();
+    const rd=res.body.getReader(),dec=new TextDecoder();let buf='',isApp=false;
+    // own stream only until the message is in the transcript; then the send button is free again and
+    // the normal follow stream (which can tell a dead link and reconnect) takes over
+    while(!handed){const {value,done}=await rd.read();if(done)break;sendAt=Date.now();buf+=dec.decode(value,{stream:true});
+      let i;while((i=buf.indexOf('\n\n'))>=0){const chunk=buf.slice(0,i);buf=buf.slice(i+2);
+        if(!chunk.startsWith('data: '))continue;let ev;try{ev=JSON.parse(chunk.slice(6))}catch(e){continue}
+        if(ev.type==='init'&&sendId==='__new__'&&ev.id){
+          const v=isNew;sendId=ev.id;fDel(null,cid);
+          if(v){isNew=false;newIn=null;LS.del('cr-d:__new__');cur={id:ev.id,title:text.slice(0,40),cwd:body.cwd,model:ev.model,ultracode:body.ultracode!=null?body.ultracode:false,status:'running'};location.hash=ev.id;$('#title').textContent=cur.title;$('#newbox').style.display='none'}
+        }
+        if(ev.type==='init'&&ev.mode==='app')isApp=true;
+        if(ev.type==='seen'?sendId!=='__new__':!isApp&&!['init','done'].includes(ev.type)){handed=true;break}
+        if(!viewing())continue;
+        if(ev.type==='init'&&ev.mode==='app')setStatus('已在桌面 App 里发出，等待回复…');
+        else if(ev.type==='done'){if(ev.error)add('err',ev.result||'出错');setStatus(ev.cost!=null?`完成 · ${((ev.ms||Date.now()-t0)/1000).toFixed(1)}s · $${ev.cost.toFixed(3)}`:'')}
+        else render(ev);
+      }}
+    if(handed)rd.cancel().catch(()=>{});else streamOk=true;
+  }catch(e){
+    if(!sent)fail('发送时网络中断，不确定是否发出（点重发不会重复）');
+    else if(viewing())setStatus('连接中断，消息已经发出；正在重连跟随…');
+  }finally{
+    inflight.delete(cid);sendAC=null;
+    const sid=sendId&&sendId!=='__new__'?sendId:newSid,wasViewing=viewing();
+    if(sid)watchEnded[sid]=Date.now();
+    if(cur&&!isNew&&cur.id===sid){if(!handed)cur.status='idle';if(body.ultracode!=null)cur.ultracode=body.ultracode;ucDirty=false}
+    sendId=null;setBusy(false);loadList().catch(()=>{});
+    if(sent&&!streamOk){   // stream lost or a dup reply: reload from the transcript, follow if still running
+      if(sid){delete watchEnded[sid];setTimeout(()=>{if((isNew&&fid===null&&wasViewing)||(cur&&!isNew&&cur.id===sid))open(sid,true)},handed?0:1500)}
+      else if(fid===null)resolveNew(body);
+    }
+  }
+}
+async function resolveNew(body){   // new chat sent but its id not seen yet: ask again with the same cid
+  for(let i=0;i<8;i++){
+    await sleep(4000);
+    try{const j=await (await fetch('/api/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})).json();
+      if(j.dup&&j.sid){loadList().catch(()=>{});if(isNew)open(j.sid);return}}catch(e){}
+  }
+}
+async function stop(){
+  if(!cur)return;const id=cur.id;setStatus('正在停止…');
+  try{
+    const j=await api('/api/stop',{method:'POST',body:{id},tries:2,timeout:40000});
+    if(!cur||cur.id!==id)return;
+    setStatus(j.verdict?(j.ok?'已停止 · ':'停止失败 · ')+j.verdict:(j.ok===false?'停止失败'+(j.error?' · '+j.error:''):'已停止'));
+  }catch(e){setStatus('停止请求失败：'+e)}
+  loadList().catch(()=>{});
+}
+function newChat(nw){
+  saveDraft();closeWatch();isNew=true;cur=null;newIn=nw&&nw.kind?nw:null;
+  for(const k of ['model','effort','perm'])$('#'+k).value='';setUltra(null);
+  location.hash='';hideSel();$('#chat').innerHTML='';turnPlan=null;act='思考中…';
+  $('#title').textContent=newIn?'新会话 · '+newIn.name:'新会话';$('#sub').textContent=newIn&&newIn.path?newIn.path:'';
+  $('#newlbl').textContent=newIn?'新会话 · '+newIn.name+'　':'';
+  if(newIn&&newIn.path)ensureCwd(newIn.path);
+  $('#newbox').style.display='flex';$('#side').classList.remove('open');
+  document.querySelectorAll('.s.on').forEach(e=>e.classList.remove('on'));
+  loadDraft();showFailed(null);
+  setStatus('');updRun();$('#input').focus();
+}
+function autosize(){const t=$('#input');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,innerHeight*.4)+'px'}
+// the composer growing (keyboard, status line) must not hide the last lines
+{let h=0;new ResizeObserver(()=>{const c=$('#chat'),d=h-c.clientHeight;if(d>0&&c.scrollHeight-c.scrollTop-c.clientHeight-d<80)c.scrollTop=c.scrollHeight;h=c.clientHeight}).observe($('#chat'))}
+// ---- selection reply menu (select text in a reply -> quote / copy) ----
+const selm=$('#selmenu');let selText='',selTimer=null;
+function hideSel(){selm.style.display='none';selText=''}
+function inReply(node){const e=node&&(node.nodeType===1?node:node.parentElement);return e&&e.closest('#chat .msg.assistant')}
+function checkSel(){
+  const s=getSelection();
+  if(!s||s.isCollapsed||!s.rangeCount){hideSel();return}
+  const t=s.toString().trim();
+  if(!t||!inReply(s.anchorNode)||!inReply(s.focusNode)){hideSel();return}
+  selText=t;
+  const r=s.getRangeAt(0).getBoundingClientRect();
+  selm.style.display='flex';
+  const w=selm.offsetWidth,h=selm.offsetHeight,touch=matchMedia('(hover:none)').matches;
+  let y=touch||r.top-h-8<4?r.bottom+8:r.top-h-8;   // on touch go below: the system callout sits above
+  y=Math.max(4,Math.min(y,innerHeight-h-4));
+  const x=Math.max(4,Math.min(r.left+r.width/2-w/2,innerWidth-w-4));
+  selm.style.left=x+'px';selm.style.top=y+'px';
+}
+document.addEventListener('selectionchange',()=>{clearTimeout(selTimer);selTimer=setTimeout(checkSel,250)});
+document.addEventListener('mouseup',()=>{clearTimeout(selTimer);selTimer=setTimeout(checkSel,10)});
+document.addEventListener('mousedown',e=>{if(!selm.contains(e.target))hideSel()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')hideSel()});
+$('#chat').addEventListener('scroll',hideSel,{passive:true});
+addEventListener('resize',hideSel);
+selm.addEventListener('mousedown',e=>e.preventDefault());   // keep the selection while clicking the menu
+selm.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});   // touch: keep the selection, act on touchend
+function selQuote(){
+  if(!selText)return;
+  xs.quotes.push(selText);drawChips();saveX();
+  hideSel();getSelection().removeAllRanges();$('#input').focus();
+}
+async function selCopy(){
+  const t=selText;if(!t)return;
+  try{await navigator.clipboard.writeText(t);setStatus('已复制')}
+  catch(e){try{document.execCommand('copy');setStatus('已复制')}catch(e2){setStatus('复制失败')}}
+  hideSel();
+}
+for(const [b,fn] of [['#selquote',selQuote],['#selcopy',selCopy]]){$(b).onclick=fn;$(b).addEventListener('touchend',e=>{e.preventDefault();fn()})}
+// ---- file viewer: click a local path -> view in a side split (or full screen), download / save ----
+// Files come from /api/file (only paths named in this chat). Copies of files up to 15 MB are kept in
+// the browser's Cache Storage, so a file opened once opens at once next time and also offline.
+const FCACHE='cr-files',FC_MAX=15*1024*1024;
+const IMG=/\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i,VID=/\.(mp4|webm|mov|m4v|ogv)$/i,AUD=/\.(mp3|wav|ogg|m4a|flac|aac)$/i;
+const PDF=/\.pdf$/i,HTM=/\.html?$/i,MDX=/\.(md|markdown)$/i;
+const BIN=/\.(zip|gz|tgz|tar|7z|rar|exe|dll|bin|pt|pth|ckpt|safetensors|npz|npy|pkl|h5|onnx|docx?|xlsx?|pptx?|whl|iso|msi)$/i;
+let vw={path:null,sid:null,url:null,blobUrl:null,mode:LS.get('cr-vmode','split')};
+const fileUrl=(sid,p,dl)=>'/api/file?id='+enc(sid)+'&path='+enc(p)+(dl?'&dl=1':'');
+const baseName=p=>p.replace(/[:#]L?\d+(?:[:-]L?\d+)?$/,'').split(/[\\/]/).pop()||p;
+const fmtSize=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(1)+' KB':(n/1048576).toFixed(1)+' MB';
+function vwLayout(){
+  const v=$('#viewer'),narrow=matchMedia('(max-width:900px)').matches;
+  const full=vw.mode==='full'||narrow;
+  v.classList.toggle('full',full);document.body.classList.toggle('vsplit',!!vw.path&&!full);
+  $('#vmode').textContent=vw.mode==='full'?'分屏':'全屏';$('#vmode').style.display=narrow?'none':'';
+}
+async function cacheGet(url){try{const c=await caches.open(FCACHE);return await c.match(url)}catch(e){return null}}
+async function cachePut(url,res){try{const c=await caches.open(FCACHE);await c.put(url,res)}catch(e){}}
+async function openFile(path,sid){
+  sid=sid||(cur&&cur.id);if(!sid){setStatus('先打开一个会话');return}
+  const url=fileUrl(sid,path);
+  vw.path=path;vw.sid=sid;vw.url=url;vw.dlUrl=null;
+  const v=$('#viewer');v.style.display='flex';
+  $('#vname').textContent=baseName(path);$('#vname').title=path;$('#vmeta').textContent='';
+  vwLayout();
+  const body=$('#vbody');
+  const kind=IMG.test(path.replace(/[:#].*$/,''))?'img':VID.test(path)?'video':AUD.test(path)?'audio':PDF.test(path)?'pdf':HTM.test(path)?'html':BIN.test(path)?'bin':MDX.test(path.replace(/[:#]L?\d+.*$/,''))?'md':'text';
+  if(kind==='video'||kind==='audio'){   // streamed with Range, not cached
+    body.innerHTML=`<${kind} controls preload="metadata" src="${esc(url)}"></${kind}>`;$('#vmeta').textContent='在线播放';return}
+  if(kind==='html'){body.innerHTML=`<iframe sandbox="allow-scripts allow-popups allow-forms" src="${esc(url)}"></iframe>`;$('#vmeta').textContent='网页（沙箱）';return}
+  if(kind==='bin'){body.innerHTML=`<div class="vmsg">这种文件不能在线预览。<br><br><a class="vbtn" href="${esc(fileUrl(sid,path,1))}">下载</a></div>`;return}
+  const cached=await cacheGet(url);
+  if(vw.url!==url)return;
+  if(cached){await showRes(cached.clone(),kind,path,'本地缓存');}
+  else body.innerHTML='<div class="vmsg"><span class="spin"></span> 加载中…</div>';
+  try{
+    const h={};const et=cached&&cached.headers.get('ETag');if(et)h['If-None-Match']=et;
+    const r=await fetch(url,{headers:h,cache:'no-store'});
+    if(vw.url!==url)return;
+    if(r.status===401){location.replace('/login');return}
+    if(r.status===304){$('#vmeta').textContent=metaOf(cached)+' · 已是最新（本地缓存）';return}
+    if(!r.ok){const j=await r.json().catch(()=>({}));if(!cached)body.innerHTML=`<div class="vmsg">打不开：${esc(j.error||('HTTP '+r.status))}</div>`;else $('#vmeta').textContent+=' · 刷新失败：'+(j.error||r.status);return}
+    const size=+(r.headers.get('X-File-Size')||0);
+    if(size<=FC_MAX)await cachePut(url,r.clone());
+    await showRes(r,kind,path,size<=FC_MAX?'已缓存到本地':'');
+  }catch(e){
+    if(vw.url!==url)return;
+    if(cached)$('#vmeta').textContent=metaOf(cached)+' · 网络不通，显示的是本地缓存';
+    else body.innerHTML='<div class="vmsg">网络不通，这个文件还没有本地缓存。</div>';
+  }
+}
+function metaOf(r){const s=+(r.headers.get('X-File-Size')||0),t=+(r.headers.get('X-File-Mtime')||0);return (s?fmtSize(s):'')+(t?' · 修改于 '+new Date(t*1000).toLocaleString():'')}
+async function showRes(r,kind,path,note){
+  const body=$('#vbody');
+  if(vw.blobUrl){URL.revokeObjectURL(vw.blobUrl);vw.blobUrl=null}
+  $('#vmeta').textContent=metaOf(r)+(note?' · '+note:'');
+  try{vw.fullPath=decodeURIComponent(r.headers.get('X-File-Path')||'');if(vw.fullPath)$('#vname').title=vw.fullPath}catch(e){}
+  if(kind==='img'||kind==='pdf'){
+    const b=await r.blob();vw.blobUrl=URL.createObjectURL(kind==='pdf'?new Blob([b],{type:'application/pdf'}):b);
+    body.innerHTML=kind==='img'?`<div class="vimg"><img src="${vw.blobUrl}" alt=""></div>`:`<iframe src="${vw.blobUrl}"></iframe>`;return}
+  const t=await r.text();
+  const line=(path.match(/:(\d+)(?::\d+)?$|#L(\d+)/)||[]).slice(1).find(Boolean);
+  if(kind==='md'){const fm=t.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);   // YAML front matter -> code block
+    body.innerHTML=`<div class="b vmd">${fm?`<pre><code>${esc(fm[1])}</code></pre>`:''}${md(fm?t.slice(fm[0].length):t)}</div>`;return}
+  if(/\.ipynb$/i.test(path)){try{const nb=JSON.parse(t);body.innerHTML='<div class="b vmd">'+(nb.cells||[]).map(c=>{const s=[].concat(c.source||[]).join('');return c.cell_type==='markdown'?md(s):`<pre><code>${esc(s)}</code></pre>`}).join('')+'</div>';return}catch(e){}}
+  const shown=t.length>3e6?t.slice(0,3e6):t;
+  const lines=shown.split('\n');
+  body.innerHTML=`<pre class="vcode">${lines.map((l,k)=>`<span class="ln${line&&k+1==line?' hl':''}" data-n="${k+1}">${esc(l)||' '}</span>`).join('\n')}</pre>`+(t.length>3e6?'<div class="vmsg">文件太长，只显示前 3 MB；完整内容请下载。</div>':'');
+  if(line){const e=body.querySelector('.hl');if(e)e.scrollIntoView({block:'center'})}
+}
+async function vwDownload(){
+  if(!vw.path)return;
+  const c=await cacheGet(vw.url);
+  if(c&&!navigator.onLine){const b=await c.blob(),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=baseName(vw.path);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);return}
+  const a=document.createElement('a');a.href=vw.dlUrl||fileUrl(vw.sid,vw.path,1);a.download=baseName(vw.path);document.body.appendChild(a);a.click();a.remove();
+}
+function vwClose(){const v=$('#viewer');v.style.display='none';$('#vbody').innerHTML='';vw.path=vw.url=null;if(vw.blobUrl){URL.revokeObjectURL(vw.blobUrl);vw.blobUrl=null}document.body.classList.remove('vsplit')}
+$('#vclose').onclick=vwClose;
+$('#vmode').onclick=()=>{vw.mode=vw.mode==='full'?'split':'full';LS.set('cr-vmode',vw.mode);vwLayout()};
+$('#vdl').onclick=vwDownload;
+$('#vnew').onclick=()=>{if(vw.url)window.open(vw.url,'_blank','noopener')};
+$('#vcopy').onclick=()=>copyText(vw.fullPath||vw.path||'');
+addEventListener('resize',()=>{if(vw.path)vwLayout()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&vw.path&&$('#viewer').classList.contains('full'))vwClose()});
+$('#chat').addEventListener('click',e=>{
+  const a=e.target.closest('a.fl');
+  if(a){e.preventDefault();openFile(a.dataset.p);return}
+  const cp=e.target.closest('.cpy');
+  if(cp){copyText(cp.closest('.cb').querySelector('code').textContent);return}
+});
+$('#vbody').addEventListener('click',e=>{const a=e.target.closest('a.fl');if(a){e.preventDefault();openFile(a.dataset.p,vw.sid)}});
+// ---- composer extras: quotes and attachments (kept per chat next to the draft) ----
+// Files are uploaded at once (POST /api/upload, raw body, retried) into ~/ClaudeRemoteUploads on
+// the PC; the message then names the saved paths, so Claude opens them with its own tools.
+const UP_MAX=200*1024*1024;
+const xKey=()=>isNew?'cr-x:__new__':cur?'cr-x:'+cur.id:'';
+let xs={quotes:[],files:[]};
+const isImgName=n=>IMG.test(n||'');
+function xPlain(f){return {id:f.id,name:f.name,size:f.size,type:f.type,path:f.path,state:'ok'}}
+function saveX(){const k=xKey();if(!k)return;const v={quotes:xs.quotes,files:xs.files.filter(f=>f.state==='ok').map(xPlain)};(v.quotes.length||v.files.length)?LS.set(k,v):LS.del(k)}
+function loadX(){const k=xKey(),v=k?LS.get(k,null):null;xs={quotes:(v&&v.quotes)||[],files:(v&&v.files)||[]};drawChips()}
+function drawChips(){
+  const box=$('#chips');box.replaceChildren();
+  xs.quotes.forEach((q,i)=>{const d=el('div','qchip',`<div class="qt">${esc(q)}</div>`);
+    const x=el('button','chipx','✕');x.title='移除引用';x.onclick=()=>{xs.quotes.splice(i,1);drawChips();saveX()};d.appendChild(x);box.appendChild(d)});
+  for(const f of xs.files){
+    const th=f.thumb||(f.path&&isImgName(f.name)&&cur&&!isNew?fileUrl(cur.id,f.path):'');
+    const st=f.state==='up'?`上传中 ${Math.round((f.pct||0)*100)}%`:f.state==='err'?(f.err||'上传失败'):fmtSize(f.size||0);
+    const d=el('div','fchip '+f.state,`${th?`<img src="${esc(th)}" alt="">`:`<span class="fi">${isImgName(f.name)?'🖼':'📄'}</span>`}<div class="fn"><div title="${esc(f.name)}">${esc(f.name)}</div><small>${esc(st)}</small></div>${f.state==='up'?`<span class="bar" style="width:${Math.round((f.pct||0)*100)}%"></span>`:''}`);
+    if(f.state==='err'&&f.retry){const r=el('button','chipx','重试');r.onclick=e=>{e.stopPropagation();f.retry()};d.appendChild(r)}
+    const x=el('button','chipx','✕');x.title='移除';x.onclick=e=>{e.stopPropagation();f.cancel=true;try{f.xhr&&f.xhr.abort()}catch(_){}xs.files=xs.files.filter(y=>y!==f);drawChips();saveX()};d.appendChild(x);
+    if(f.state==='ok'&&cur&&!isNew)d.onclick=()=>openFile(f.path);
+    box.appendChild(d)}
+}
+function upFile(file){
+  if(!file)return;
+  if(file.size>UP_MAX){setStatus(`「${file.name}」太大，上限 200 MB`);return}
+  let name=file.name||'file';
+  if(/^image\.(png|jpe?g|gif|webp)$/i.test(name)||!file.name){const ext=(file.type.split('/')[1]||'png').replace('jpeg','jpg');name='paste-'+new Date().toISOString().replace(/[-:T]/g,'').slice(0,14)+'.'+ext}
+  const f={id:uuid(),name,size:file.size,type:file.type,state:'up',pct:0,k:xKey(),thumb:/^image\//.test(file.type)?URL.createObjectURL(file):''};
+  xs.files.push(f);drawChips();
+  let tries=0;
+  const go=()=>{
+    const x=new XMLHttpRequest();f.xhr=x;
+    x.open('POST','/api/upload?name='+enc(f.name)+'&cid='+enc(f.id.slice(0,8)));
+    x.upload.onprogress=e=>{if(e.lengthComputable){f.pct=e.loaded/e.total;drawChips()}};
+    x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}
+      if(x.status===401){location.replace('/login');return}
+      if(x.status===200&&j.path){f.state='ok';f.path=j.path;f.name=j.name||f.name;f.size=j.size||f.size;
+        if(xs.files.includes(f)){drawChips();saveX()}
+        else if(!f.cancel){const v=LS.get(f.k,{quotes:[],files:[]});v.files.push(xPlain(f));LS.set(f.k,v)}}
+      else if(x.status>=500&&++tries<4)setTimeout(go,1500*2**tries);
+      else{f.state='err';f.err=j.error||('HTTP '+x.status);drawChips()}};
+    x.onerror=()=>{if(f.cancel)return;if(++tries<4){f.pct=0;drawChips();setTimeout(go,1500*2**tries)}else{f.state='err';f.err='网络不通';drawChips()}};
+    x.send(file)};
+  f.retry=()=>{f.state='up';f.pct=0;tries=0;drawChips();go()};
+  go();
+}
+function compose(text){
+  const q=xs.quotes.map(t=>t.split('\n').map(l=>'> '+l).join('\n')).join('\n\n');
+  const fs=xs.files.filter(f=>f.state==='ok');
+  let out=[q,text].filter(Boolean).join('\n\n');
+  if(fs.length)out+=(out?'\n\n':'')+'附件（已上传到本机，请直接读取）：\n'+fs.map(f=>'- '+f.path).join('\n');
+  return out;
+}
+// user bubble: quotes as quote blocks, pasted images and attachments as thumbnails / file chips
+const ATT_RE=/\n*附件（[^）\n]*）：\n((?:- [^\n]+(?:\n|$))+)\s*$/;
+function userHTML(text,imgs){
+  const sid=cur&&!isNew?cur.id:null;let att=[];
+  text=String(text||'').replace(ATT_RE,(_,l)=>{att=l.trim().split('\n').map(x=>x.slice(2).trim());return ''});
+  const L=text.split('\n');let h='',i=0;
+  while(i<L.length){
+    if(/^>/.test(L[i])){const q=[];while(i<L.length&&/^>/.test(L[i])){q.push(L[i].replace(/^> ?/,''));i++}
+      h+=`<blockquote>${esc(q.join('\n'))}</blockquote>`;while(i<L.length&&!L[i].trim())i++}
+    else{const p=[];while(i<L.length&&!/^>/.test(L[i])){p.push(L[i]);i++}
+      const t=p.join('\n').replace(/^\n+|\n+$/g,'');if(t)h+=`<div class="ut">${esc(t)}</div>`}
+  }
+  const tiles=[];
+  for(const m of imgs||[])if(sid)tiles.push(`<img class="uimg" data-src="/api/img?id=${enc(sid)}&u=${enc(m.u)}&i=${m.i}" src="/api/img?id=${enc(sid)}&u=${enc(m.u)}&i=${m.i}" alt="图片" loading="lazy">`);
+  for(const p of att){const n=baseName(p).replace(/^\d{6}-[0-9A-Za-z]{1,8}-/,'');
+    tiles.push(isImgName(n)&&sid?`<a class="fl uimgw" href="#" data-p="${esc(p)}" title="${esc(p)}"><img class="uimg" src="${esc(fileUrl(sid,p))}" alt="${esc(n)}" loading="lazy"></a>`
+      :`<a class="fl uatf" href="#" data-p="${esc(p)}" title="${esc(p)}">📄 ${esc(n)}</a>`)}
+  if(tiles.length)h+=`<div class="uatt">${tiles.join('')}</div>`;
+  return h;
+}
+function openImgUrl(url){
+  vw.path='图片';vw.sid=cur&&cur.id;vw.url=url;vw.dlUrl=url;
+  $('#viewer').style.display='flex';$('#vname').textContent='图片';$('#vname').title='';$('#vmeta').textContent='对话里粘贴的图片';vwLayout();
+  $('#vbody').innerHTML=`<div class="vimg"><img src="${esc(url)}" alt=""></div>`;
+}
+$('#chat').addEventListener('click',e=>{const im=e.target.closest('img.uimg[data-src]');if(im)openImgUrl(im.dataset.src)});
+$('#attach').onclick=()=>$('#fpick').click();
+$('#fpick').onchange=e=>{for(const f of e.target.files)upFile(f);e.target.value='';$('#input').focus()};
+document.addEventListener('paste',e=>{
+  const t=e.target;if(t&&t!==$('#input')&&/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))return;
+  const cd=e.clipboardData;if(!cd)return;
+  const files=[...(cd.files||[])];if(!files.length)return;
+  const txt=cd.getData('text/plain');
+  if(txt&&files.every(f=>/^image\//.test(f.type))&&cd.types.includes('text/html'))return;   // rich copy (Word/Excel): keep the text
+  e.preventDefault();for(const f of files)upFile(f);
+});
+let dragN=0;
+addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){dragN++;document.body.classList.add('drag')}});
+addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;document.body.classList.remove('drag')}});
+addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
+addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();dragN=0;document.body.classList.remove('drag');for(const f of e.dataTransfer.files)upFile(f)});
+// ---- wiring ----
+let draftT=null;
+$('#input').addEventListener('input',()=>{autosize();clearTimeout(draftT);draftT=setTimeout(saveDraft,300)});
+addEventListener('pagehide',saveDraft);
+$('#input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+$('#ultra').onchange=()=>{ucDirty=true;$('#ultra').title=''};
+$('#send').onclick=send;$('#stop').onclick=stop;$('#new').onclick=()=>newChat();$('#refresh').onclick=async()=>{listV='';await loadList().catch(()=>{});if(cur&&!isNew)open(cur.id,true)};
+$('#menu').onclick=()=>$('#side').classList.toggle('open');
+addEventListener('online',()=>{netState(true);loadList().catch(()=>{});if(cur&&!isNew&&!busy)open(cur.id,true)});
+{const c=LS.get('cr-list',null);if(c&&c.sessions)try{listV=c.v||'';renderList(c)}catch(e){}}   // last sidebar at once, then refresh
+{const h=location.hash.slice(1);if(h)open(h)}
+loadList().catch(()=>setStatus('列表加载失败：网络不通，显示的是本地缓存'));
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Compile
+        run: python -m py_compile src/claude_remote.py src/supervisor.py demo/make_demo.py
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem -Recurse -Include *.ps1) {
+            $err = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$null, [ref]$err) | Out-Null
+            if ($err) { $err; exit 1 }
+          }
+      - name: Smoke test (demo data, both ports)
+        shell: pwsh
+        env:
+          CLAUDE_REMOTE_PROJECTS: demo/data/projects
+          CLAUDE_REMOTE_APP_DATA: demo/data/app
+        run: |
+          python demo/make_demo.py
+          $p = Start-Process python -ArgumentList "src/claude_remote.py" -PassThru -NoNewWindow
+          Start-Sleep 4
+          $s = (Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8787/api/sessions).Content | ConvertFrom-Json
+          if ($s.sections.Count -lt 2) { throw "sidebar missing" }
+          try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8788/api/sessions | Out-Null; throw "public port served without login" }
+          catch { if ($_.Exception.Response.StatusCode.value__ -ne 401) { throw } }
+          try { Invoke-WebRequest -UseBasicParsing -Headers @{"X-Claude-Relay"="1"} http://127.0.0.1:8787/api/sessions | Out-Null; throw "relay header bypass" }
+          catch { if ($_.Exception.Response.StatusCode.value__ -ne 401) { throw } }
+          Stop-Process -Id $p.Id
+  relay:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n relay/setup-relay.sh && shellcheck -S warning relay/setup-relay.sh

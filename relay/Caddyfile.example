@@ -1,0 +1,11 @@
+# /etc/caddy/Caddyfile on the relay server (written by setup-relay.sh).
+# <host>: a DNS name for the relay's IP. Without a domain, sslip.io works: 203-0-113-7.sslip.io.
+# Caddy gets a Let's Encrypt certificate by itself and proxies to the loopback port that the PC's
+# `ssh -R` opens. The PC side asks for the password on that port for every request; Caddy only
+# adds HTTPS. X-Forwarded-For is set by Caddy from the real peer (client copies are not trusted).
+<host> {
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy 127.0.0.1:18787 {
+		flush_interval -1
+	}
+}
