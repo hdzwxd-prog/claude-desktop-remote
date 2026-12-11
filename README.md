@@ -31,6 +31,7 @@
 | ⚡ **实时跟随** | 运行中的轮次逐条推送；任务列表、小结卡、压缩折叠和 App 一样显示 |
 | ✍️ **完整的输入** | 选模型、推理强度、权限模式、Ultracode；运行中发送会排到下一轮；粘贴图片、上传文件 |
 | 📶 **弱网友好** | gzip、增量拉取、断线自动重发且只送达一次；手机锁屏回来自动对齐最新状态 |
+| 📊 **额度剩余** | 顶栏显示套餐额度还剩多少（5 小时 / 每周 / 分模型），侧栏底部有进度条和重置时间；数据与 App「设置 › 用量」一致 |
 | 📂 **看文件** | 对话里提到的文件可直接打开预览或下载（只限该会话出现过的路径） |
 | 🔒 **默认安全** | 公网端口每个请求都要登录；电脑只向外拨 SSH；云端只开 22/80/443 |
 | 🧩 **零依赖** | 纯 Python 标准库 + 一个 HTML 文件；无需管理员权限 |
@@ -165,7 +166,9 @@ $env:CLAUDE_REMOTE_APP_DATA = "demo\data\app"
 python src\claude_remote.py                    # http://127.0.0.1:8787
 ```
 
-截图就是这样生成的。环境变量：`CLAUDE_REMOTE_PORT`、`CLAUDE_REMOTE_PUBLIC_PORT`（0 关闭）、`CLAUDE_REMOTE_PROJECTS`、`CLAUDE_REMOTE_APP_DATA`、`CLAUDE_REMOTE_UPLOADS`。
+截图就是这样生成的。环境变量：`CLAUDE_REMOTE_PORT`、`CLAUDE_REMOTE_PUBLIC_PORT`（0 关闭）、`CLAUDE_REMOTE_PROJECTS`、`CLAUDE_REMOTE_APP_DATA`、`CLAUDE_REMOTE_UPLOADS`、`CLAUDE_REMOTE_USAGE_PROXY`（额度指示访问 api.anthropic.com 用的代理；留空走系统代理，`off` 关闭）。
+
+额度指示用本机 Claude Code CLI 的登录（`~/.claude/.credentials.json`）读取用量；令牌过期时调用 `claude auth status` 让 CLI 自己刷新，服务本身不刷新、不记录令牌。
 
 ## 许可
 

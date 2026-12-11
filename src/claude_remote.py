@@ -14,6 +14,7 @@ Two listeners, both on 127.0.0.1 only:
                            (each node carries status running|awaiting|unread|idle and ultracode;
                            folder / manual groups carry "new" for the per-group + button)
 - GET  /api/watch?id=      SSE: follow a turn running in the App that this page did not start
+- GET  /api/usage          plan limits left (5-hour / weekly / per-model), cached 5 min
 - POST /api/send           {id?, cwd, text, cid?, model?, effort?, perm?, ultracode?, new_in?} -> App
                            (or `claude -p [--resume id]` for CLI sessions), streams SSE
 - POST /api/stop           {id} -> stops the running turn (started here, or running in the App)
@@ -865,6 +866,96 @@ def kill_tree(proc):
     return "OK already exited"
 
 
+# ---- plan usage (the numbers of the App's Settings > Usage) ----------------------------------
+# Read with the Claude Code CLI login of this PC (~/.claude/.credentials.json, the token is never
+# logged or sent anywhere else). The CLI refreshes its own login (`claude auth status`); this
+# server never does. CLAUDE_REMOTE_USAGE_PROXY: proxy for api.anthropic.com ("" = the system /
+# HTTPS_PROXY settings, "off" = no usage indicator).
+CRED_FILE = os.path.join(os.path.expanduser("~"), ".claude", ".credentials.json")
+USAGE_URL = "https://api.anthropic.com/api/oauth/usage"
+USAGE_PROXY = os.environ.get("CLAUDE_REMOTE_USAGE_PROXY", "").strip()
+USAGE_TTL, USAGE_ERR_TTL = 300, 60
+_usage = {"at": 0, "ok_at": 0, "data": None, "error": None}
+_usage_lock = threading.Lock()
+
+
+def _cli_token():
+    try:
+        with open(CRED_FILE, encoding="utf-8") as f:
+            o = json.load(f).get("claudeAiOauth") or {}
+        return o.get("accessToken"), (o.get("expiresAt") or 0) / 1000
+    except (OSError, ValueError, AttributeError):
+        return None, 0
+
+
+def _usage_rows(raw):
+    rows = []
+    for l in raw.get("limits") or []:
+        sc = l.get("scope") or {}
+        sub = [(sc.get(k) or {}).get("display_name") for k in ("model", "surface") if isinstance(sc.get(k), dict)]
+        sub = " · ".join(x for x in sub if x)
+        kind, grp = l.get("kind") or "", l.get("group") or ""
+        base = "5 小时" if "five" in kind or grp in ("session", "five_hour") else "本周" if grp == "weekly" or "week" in kind else kind
+        pct = l.get("percent_precise", l.get("percent"))
+        if pct is None:
+            continue
+        rows.append({"label": base + (" · " + sub if sub else ""), "pct": round(float(pct), 1),
+                     "sev": l.get("severity") or "normal", "resets": l.get("resets_at"), "active": bool(l.get("is_active", True))})
+    if not rows:   # older shape
+        for k, lab in (("five_hour", "5 小时"), ("seven_day", "本周"), ("seven_day_opus", "本周 · Opus"), ("seven_day_sonnet", "本周 · Sonnet")):
+            w = raw.get(k)
+            if isinstance(w, dict) and w.get("utilization") is not None:
+                p = float(w.get("utilization_precise", w["utilization"]))
+                rows.append({"label": lab, "pct": round(p, 1), "sev": "critical" if p >= 90 else "warning" if p >= 75 else "normal",
+                             "resets": w.get("resets_at"), "active": True})
+    return rows
+
+
+def _fetch_usage():
+    import urllib.error
+    import urllib.request
+    tok, exp = _cli_token()
+    if tok and exp < time.time() + 120:   # expired / about to: let the CLI refresh its own login
+        try:
+            subprocess.run([CLAUDE, "auth", "status"], capture_output=True, timeout=90, stdin=subprocess.DEVNULL, creationflags=NOWIN)
+        except (OSError, subprocess.SubprocessError):
+            pass
+        tok, exp = _cli_token()
+    if not tok:
+        raise RuntimeError("本机没有 Claude Code 登录")
+    if exp < time.time():
+        raise RuntimeError("Claude Code 登录已过期")
+    handlers = [urllib.request.ProxyHandler({"https": USAGE_PROXY, "http": USAGE_PROXY})] if USAGE_PROXY else []
+    req = urllib.request.Request(USAGE_URL, headers={"Authorization": "Bearer " + tok, "anthropic-beta": "oauth-2025-04-20",
+                                                     "User-Agent": "claude-desktop-remote"})
+    try:
+        with urllib.request.build_opener(*handlers).open(req, timeout=20) as r:
+            raw = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError("额度接口返回 %d" % e.code)
+    except (OSError, ValueError):
+        raise RuntimeError("连不上额度接口")
+    ex = raw.get("extra_usage") or {}
+    return {"rows": _usage_rows(raw), "extra": bool(ex.get("is_enabled")), "meter": raw.get("meter") or {}}
+
+
+def api_usage():
+    if USAGE_PROXY.lower() == "off":
+        return {"off": True}
+    with _usage_lock:   # one fetch at a time; everyone else gets the cached copy
+        now = time.time()
+        if now - _usage["at"] >= (USAGE_TTL if not _usage["error"] else USAGE_ERR_TTL):
+            _usage["at"] = now
+            try:
+                _usage["data"], _usage["ok_at"], _usage["error"] = _fetch_usage(), now, None
+            except Exception as e:   # keep the last good numbers, mark them stale
+                _usage["error"] = str(e)
+                log("usage: %s" % e)
+        out = dict(_usage["data"] or {"rows": []})
+        out.update({"at": int(_usage["ok_at"]), "error": _usage["error"]})
+        return out
+
+
 # ---- login for the public entry -------------------------------------------------------------
 # Everything arriving on PUBLIC_PORT needs a login. On the local port a request marked
 # X-Claude-Relay: 1 (older relays pointed at it) needs one too; unmarked local requests do not.
@@ -1090,6 +1181,8 @@ class H(BaseHTTPRequestHandler):
             if v and (q.get("v") or [""])[0] == v:
                 return self._json({"same": True, "v": v, "running": st == "running", "status": st})
             self._json({"items": history(sid, size=int(v.split("-")[0]) if v else None, running=st == "running"), "v": v, "running": st == "running", "status": st})
+        elif u.path == "/api/usage":
+            self._json(api_usage())
         elif u.path == "/api/watch":
             frm = (q.get("from") or [""])[0]
             self.watch((q.get("id") or [""])[0], int(frm) if frm.isdigit() else None)

@@ -83,6 +83,13 @@ select{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--
 .opts{max-width:860px;margin:6px auto 0;display:flex;gap:6px;flex-wrap:wrap}.opts select{font-size:12.5px;padding:2px 4px}
 #status{max-width:860px;margin:6px auto 0;font-size:12px;color:var(--mute);min-height:1em}
 #net{font-size:12px;color:var(--amber);white-space:nowrap}
+#quota{font-size:12px;padding:2px 8px;border-radius:999px;white-space:nowrap;color:var(--q,var(--mute));border-color:currentColor;background:none}
+#qbox{border-top:1px solid var(--line);padding:8px 12px 10px;font-size:12px;color:var(--mute)}#qbox:empty{display:none}
+#qbox.flash{background:var(--user);transition:background .6s}
+.qr{margin:4px 0 7px}.qr.off{opacity:.55}
+.ql{display:flex;justify-content:space-between;color:var(--fg);font-size:12.5px}.ql b{font-weight:600;color:var(--q,var(--fg))}
+.qbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;margin:3px 0 2px}.qbar i{display:block;height:100%;background:var(--q,var(--acc))}
+.qt{font-size:11px}
 .msg.user.pending .b{opacity:.6}
 .msg.user.queued .b{opacity:.7;border:1px dashed var(--mute)}.msg.user.queued:after{content:"已排队，Claude 处理到时会读取";display:block;font-size:11.5px;color:var(--mute);text-align:right}
 .msg.user.failed .b{box-shadow:0 0 0 1.5px #d9534f}
@@ -155,9 +162,10 @@ body.drag:after{content:"松开即可添加附件";position:fixed;inset:0;z-inde
 <aside id="side">
   <header><b>Claude</b><button id="refresh" title="刷新">↻</button><button class="pri" id="new">新建</button></header>
   <div id="list"></div>
+  <div id="qbox"></div>
 </aside>
 <main id="main">
-  <div id="top"><button id="menu">☰</button><div class="ti"><div id="title">选择一个会话</div><div class="sub" id="sub"></div></div><span id="net" style="display:none"></span><button id="stop" disabled>停止</button></div>
+  <div id="top"><button id="menu">☰</button><div class="ti"><div id="title">选择一个会话</div><div class="sub" id="sub"></div></div><span id="net" style="display:none"></span><button id="quota" style="display:none" title="额度剩余"></button><button id="stop" disabled>停止</button></div>
   <div id="chat"></div>
   <div id="foot">
     <div id="newbox"><span id="newlbl"></span>工作目录 <select id="cwd"></select></div>
@@ -922,6 +930,36 @@ addEventListener('dragenter',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].in
 addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;document.body.classList.remove('drag')}});
 addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files'))e.preventDefault()});
 addEventListener('drop',e=>{if(!e.dataTransfer||!e.dataTransfer.files.length)return;e.preventDefault();dragN=0;document.body.classList.remove('drag');for(const f of e.dataTransfer.files)upFile(f)});
+// ---- plan usage left (same numbers as the App's Settings > Usage) ----
+const QC={critical:'#d9534f',warning:'var(--amber)'};
+function qWhen(iso){
+  if(!iso)return'';const t=new Date(iso),ms=t-Date.now();if(isNaN(t))return'';
+  const p=n=>String(n).padStart(2,'0'),d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);
+  const left=ms<=0?'即将':d?`${d}天${h}小时后`:h?`${h}小时${m}分后`:`${Math.max(m,1)}分钟后`;
+  return `${t.getMonth()+1}/${t.getDate()} ${p(t.getHours())}:${p(t.getMinutes())} 重置（${left}）`;
+}
+function renderUsage(r){
+  const pill=$('#quota'),box=$('#qbox'),rows=(r&&r.rows)||[];
+  if(!r||r.off||!rows.length){pill.style.display='none';box.innerHTML=r&&r.error&&!r.off?`<div class="qt">额度：${esc(r.error)}</div>`:'';return}
+  const left=x=>Math.max(0,Math.round(100-x.pct)),act=rows.filter(x=>x.active),pool=act.length?act:rows;
+  const worst=pool.reduce((a,b)=>b.pct>a.pct?b:a);
+  const col=x=>QC[x.sev]||'';
+  pill.textContent=`剩 ${left(worst)}%`;pill.style.setProperty('--q',col(worst)||'var(--mute)');pill.style.display='';
+  pill.title=rows.map(x=>`${x.label}：剩 ${left(x)}%，${qWhen(x.resets)}`).join('\n')+(r.error?`\n（${r.error}，显示的是上次的数）`:'');
+  const at=r.at?new Date(r.at*1000):null;
+  box.innerHTML='<div style="display:flex;justify-content:space-between"><span>额度剩余</span><span>'+(at?`${String(at.getHours()).padStart(2,'0')}:${String(at.getMinutes()).padStart(2,'0')} 更新`:'')+'</span></div>'+
+    rows.map(x=>`<div class="qr${x.active?'':' off'}" style="--q:${col(x)||'var(--acc)'}"><div class="ql"><span>${esc(x.label)}</span><b>剩 ${left(x)}%</b></div><div class="qbar"><i style="width:${Math.min(100,x.pct)}%"></i></div><div class="qt">已用 ${x.pct}% · ${qWhen(x.resets)}</div></div>`).join('')+
+    (r.extra?'<div class="qt">已开启超额用量</div>':'')+(r.error?`<div class="qt" style="color:var(--amber)">${esc(r.error)}，显示的是上次的数</div>`:'');
+}
+let usageAt=0;
+async function loadUsage(force){
+  if(!force&&Date.now()-usageAt<300000)return;usageAt=Date.now();
+  try{const r=await api('/api/usage',{tries:2,timeout:60000});LS.set('cr-usage',r);renderUsage(r)}catch(e){usageAt=0}
+}
+renderUsage(LS.get('cr-usage',null));
+setInterval(()=>{if(document.visibilityState==='visible')loadUsage()},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadUsage()});
+$('#quota').onclick=()=>{const s=$('#side'),b=$('#qbox');if(innerWidth<=760)s.classList.add('open');b.scrollIntoView({block:'nearest'});b.classList.add('flash');setTimeout(()=>b.classList.remove('flash'),900);loadUsage(true)};
 // ---- wiring ----
 let draftT=null;
 $('#input').addEventListener('input',()=>{autosize();clearTimeout(draftT);draftT=setTimeout(saveDraft,300)});
@@ -934,6 +972,7 @@ addEventListener('online',()=>{netState(true);loadList().catch(()=>{});if(cur&&!
 {const c=LS.get('cr-list',null);if(c&&c.sessions)try{listV=c.v||'';renderList(c)}catch(e){}}   // last sidebar at once, then refresh
 {const h=location.hash.slice(1);if(h)open(h)}
 loadList().catch(()=>setStatus('列表加载失败：网络不通，显示的是本地缓存'));
+loadUsage(true);
 </script>
 </body>
 </html>

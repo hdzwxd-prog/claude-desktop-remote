@@ -31,6 +31,7 @@ Your PC opens no inbound port; you reach it over HTTPS through a small relay VPS
 | ⚡ **Live follow** | Running turns stream in; task list, recap card and compaction look like the App |
 | ✍️ **Full composer** | Model, effort, permission mode, Ultracode; sending mid-turn queues for the next turn; paste images, upload files |
 | 📶 **Weak-network friendly** | gzip, incremental fetches, retried sends delivered once; catches up after the phone sleeps |
+| 📊 **Usage left** | A pill in the top bar shows how much of your plan limits is left (5-hour / weekly / per model); bars and reset times at the bottom of the sidebar, same numbers as the App's Settings › Usage |
 | 📂 **File viewer** | Open or download files named in the chat (only paths that appear in that session) |
 | 🔒 **Safe by default** | Every request on the public port needs a login; the PC only dials out; relay exposes 22/80/443 |
 | 🧩 **Zero dependencies** | Python standard library + one HTML file; no admin rights |
@@ -89,7 +90,9 @@ $env:CLAUDE_REMOTE_PROJECTS = "demo\data\projects"; $env:CLAUDE_REMOTE_APP_DATA 
 python src\claude_remote.py
 ```
 
-Environment: `CLAUDE_REMOTE_PORT`, `CLAUDE_REMOTE_PUBLIC_PORT` (0 = off), `CLAUDE_REMOTE_PROJECTS`, `CLAUDE_REMOTE_APP_DATA`, `CLAUDE_REMOTE_UPLOADS`.
+Environment: `CLAUDE_REMOTE_PORT`, `CLAUDE_REMOTE_PUBLIC_PORT` (0 = off), `CLAUDE_REMOTE_PROJECTS`, `CLAUDE_REMOTE_APP_DATA`, `CLAUDE_REMOTE_UPLOADS`, `CLAUDE_REMOTE_USAGE_PROXY` (proxy for api.anthropic.com used by the usage indicator; empty = system proxy, `off` = disabled).
+
+The usage indicator reads your plan usage with this PC's Claude Code CLI login (`~/.claude/.credentials.json`). When the token has expired it runs `claude auth status` so the CLI refreshes its own login; the server never refreshes or logs the token.
 
 ## License
 
